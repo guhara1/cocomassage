@@ -2,36 +2,36 @@
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
     <title>코코마사지 매거진</title>
-    <link>https://cocomassage.pages.dev/magazine/</link>
-    <atom:link href="https://cocomassage.pages.dev/rss.xml" rel="self" type="application/rss+xml"/>
+    <link>https://coco-massage.netlify.app/magazine/</link>
+    <atom:link href="https://coco-massage.netlify.app/rss.xml" rel="self" type="application/rss+xml"/>
     <description>코코마사지 매거진 — 출장마사지 가이드·이용 팁·이용 후기 피드</description>
     <language>ko</language>
     <lastBuildDate>Thu, 28 May 2026 00:00:00 GMT</lastBuildDate>
     <item>
       <title>코코마사지 이용 후기</title>
-      <link>https://cocomassage.pages.dev/reviews/</link>
-      <guid isPermaLink="true">https://cocomassage.pages.dev/reviews/</guid>
+      <link>https://coco-massage.netlify.app/reviews/</link>
+      <guid isPermaLink="true">https://coco-massage.netlify.app/reviews/</guid>
       <description>코코마사지 출장마사지를 이용한 고객의 실제 방문 후기. 지역·관리별 예약과 방문, 압 조절, 위생 경험을 솔직하게 확인하세요.</description>
       <pubDate>Thu, 28 May 2026 00:00:00 GMT</pubDate>
     </item>
     <item>
       <title>스웨디시·딥티슈·아로마·타이·스포츠·림프, 무엇이 다를까 — 컨디션별 출장 관리 고르는 법</title>
-      <link>https://cocomassage.pages.dev/magazine/massage-types-guide/</link>
-      <guid isPermaLink="true">https://cocomassage.pages.dev/magazine/massage-types-guide/</guid>
+      <link>https://coco-massage.netlify.app/magazine/massage-types-guide/</link>
+      <guid isPermaLink="true">https://coco-massage.netlify.app/magazine/massage-types-guide/</guid>
       <description>출장마사지 6가지 관리의 차이와 고르는 기준. 부드러운 이완형, 시원한 집중형, 늘려 주는 관리로 나눠 컨디션·상황별로 정리했습니다.</description>
       <pubDate>Sun, 24 May 2026 00:00:00 GMT</pubDate>
     </item>
     <item>
       <title>출장 관리 전 꼭 확인할 5가지 — 공동현관·주차·호텔 방문 규정 체크리스트</title>
-      <link>https://cocomassage.pages.dev/magazine/visit-checklist/</link>
-      <guid isPermaLink="true">https://cocomassage.pages.dev/magazine/visit-checklist/</guid>
+      <link>https://coco-massage.netlify.app/magazine/visit-checklist/</link>
+      <guid isPermaLink="true">https://coco-massage.netlify.app/magazine/visit-checklist/</guid>
       <description>출장마사지 방문이 매끄럽게 진행되도록 예약 전 확인하면 좋은 5가지. 건물 유형별 출입·주차, 숙소 방문 규정, 준비물까지 정리했습니다.</description>
       <pubDate>Mon, 18 May 2026 00:00:00 GMT</pubDate>
     </item>
     <item>
       <title>출장마사지에 대한 흔한 오해 6가지 — 사실은 이렇습니다</title>
-      <link>https://cocomassage.pages.dev/magazine/common-myths/</link>
-      <guid isPermaLink="true">https://cocomassage.pages.dev/magazine/common-myths/</guid>
+      <link>https://coco-massage.netlify.app/magazine/common-myths/</link>
+      <guid isPermaLink="true">https://coco-massage.netlify.app/magazine/common-myths/</guid>
       <description>출장마사지에 대해 자주 오해하는 6가지를 사실에 근거해 바로잡습니다. 의료 효과, 요금, 위생, 관리사 배정 등 이용 전 알아두면 좋은 내용.</description>
       <pubDate>Tue, 12 May 2026 00:00:00 GMT</pubDate>
     </item>

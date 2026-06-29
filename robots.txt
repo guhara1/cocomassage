@@ -4,15 +4,24 @@ Allow: /
 User-agent: Googlebot
 Allow: /
 
+User-agent: Googlebot-Image
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
 User-agent: Yeti
 Allow: /
 
 User-agent: NaverBot
 Allow: /
 
+User-agent: Daum
+Allow: /
+
 User-agent: Daumoa
 Allow: /
 
-Sitemap: https://cocomassage.pages.dev/sitemap.xml
-Sitemap: https://cocomassage.pages.dev/sitemap1.xml
-Sitemap: https://cocomassage.pages.dev/rss.xml
+Sitemap: https://coco-massage.netlify.app/sitemap.xml
+Sitemap: https://coco-massage.netlify.app/sitemap1.xml
+Sitemap: https://coco-massage.netlify.app/rss.xml
