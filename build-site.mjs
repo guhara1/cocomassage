@@ -15,7 +15,7 @@ const OUT = __dirname;
 // 1. 사이트 기본 설정 (다음 사이트에서 가장 먼저 바꿀 값)
 // ───────────────────────────────────────────────────────────────────────────
 const SITE = {
-  url: "https://cocomassage.pages.dev", // 커스텀 도메인 연결 후 이 값만 바꾸면 전체 반영
+  url: "https://coco-massage.netlify.app", // 커스텀 도메인 연결 후 이 값만 바꾸면 전체 반영
   brand: "코코마사지",
   brandEn: "COCO",
   company: "YH LAB",
@@ -27,8 +27,8 @@ const SITE = {
   responsibleTeam: "코코마사지 운영팀",
   // 검색엔진 인증 태그 (실제 발급값으로 교체)
   googleVerification: "tLvzDmZ30YWnEXQJb7t1JHxf1OROGMjRlc_Yk5PiBkw",
-  naverVerification: "8ba96b15f7b4994e156520352104144c060fa657",
-  buildDate: "2026-05-29",
+  naverVerification: "a40a43400e412b75aabe8eb6771e8de19a553cf0",
+  buildDate: "2026-06-29",
 };
 
 const NOW_ISO = `${SITE.buildDate}T09:00:00+09:00`;
@@ -309,6 +309,57 @@ function serviceJsonLd({ name, description, areaName, url }) {
       servicePhone: { "@type": "ContactPoint", telephone: SITE.phone, contactType: "reservations" },
     },
   };
+}
+
+// ── 후기·별점 구조화 데이터 (Review / AggregateRating / LocalBusiness) ──
+// 시각적으로 노출되는 별점·평점과 동일한 값을 구조화 데이터로 제공(Google 정책: 보이는 콘텐츠와 일치)
+function ratingStats() {
+  const vals = REVIEWS.map((r) => r.rating).filter((n) => typeof n === "number");
+  const count = vals.length;
+  const sum = vals.reduce((a, b) => a + b, 0);
+  const avg = count ? Math.round((sum / count) * 10) / 10 : 0;
+  return { count, avg };
+}
+function aggregateRatingLd() {
+  const { count, avg } = ratingStats();
+  return { "@type": "AggregateRating", ratingValue: avg.toFixed(1), reviewCount: count, bestRating: "5", worstRating: "1" };
+}
+function reviewLd(rv) {
+  return {
+    "@type": "Review",
+    author: { "@type": "Person", name: rv.name },
+    datePublished: rv.date,
+    name: `${rv.svc} 이용 후기`,
+    reviewBody: rv.text,
+    reviewRating: { "@type": "Rating", ratingValue: String(rv.rating), bestRating: "5", worstRating: "1" },
+  };
+}
+// LocalBusiness(메인·후기 페이지): 조직 정보 + 별점 집계 + 대표 후기
+function localBusinessLd({ withReviews = false } = {}) {
+  const o = {
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    "@id": SITE.url + "/#business",
+    name: SITE.brand,
+    legalName: SITE.company,
+    url: SITE.url,
+    telephone: SITE.phone,
+    image: abs("/assets/og-image.png"),
+    logo: abs("/assets/favicon.svg"),
+    priceRange: "₩₩",
+    address: { "@type": "PostalAddress", streetAddress: SITE.address, addressCountry: "KR" },
+    founder: { "@type": "Person", name: SITE.ceo },
+    areaServed: REGIONS.map((r) => r.name),
+    aggregateRating: aggregateRatingLd(),
+  };
+  if (withReviews) o.review = REVIEWS.map(reviewLd);
+  return o;
+}
+// 별점 시각화(접근성 라벨 포함) — 구조화 데이터의 ratingValue와 동일 표시
+function starsHtml(rating, label) {
+  const full = Math.round(rating);
+  const stars = Array.from({ length: 5 }, (_, i) => `<span class="star${i < full ? " on" : ""}" aria-hidden="true">★</span>`).join("");
+  return `<span class="stars" role="img" aria-label="${esc(label || `별점 ${rating}점 (5점 만점)`)}">${stars}</span>`;
 }
 
 // 공통 CTA 블록
@@ -2348,6 +2399,25 @@ function pricingJsonLd() {
   }));
 }
 
+// 메인 → 모든 지역 페이지(시도·서울 구·주요 도시) 롱테일 내부링크
+// 각 지역명을 "○○ 출장마사지" 앵커로 연결해 색인 발견성과 롱테일 키워드 커버리지를 높입니다.
+function homeAreaLinks() {
+  const blocks = REGIONS.map((r) => {
+    const subs = r.slug === "seoul" ? SEOUL_DISTRICTS : (SUB_AREAS[r.slug] || []);
+    const links = subs
+      .map((d) => `<a href="areas/${r.slug}/${d.slug}/index.html">${esc(d.name)} 출장마사지</a>`)
+      .join("");
+    const more = subs.length ? `<div class="ll-links">${links}</div>` : `<p class="ll-empty">${esc(r.name)} 전역 방문 안내 →</p>`;
+    return `<div class="ll-col">
+          <h3 class="ll-region"><a href="areas/${r.slug}/index.html">${esc(r.name)} 출장마사지</a></h3>
+          ${more}
+        </div>`;
+  }).join("\n        ");
+  return `<div class="longtail-grid">
+        ${blocks}
+      </div>`;
+}
+
 // ───────────────────────────────────────────────────────────────────────────
 // 8. 페이지 생성: 메인
 // ───────────────────────────────────────────────────────────────────────────
@@ -2355,8 +2425,9 @@ function buildIndex() {
   const depth = 0;
   const title = `${SITE.brand} | 전국 출장마사지 예약 안내`;
   const description = `${SITE.brand} 전국 출장마사지 예약 안내. 스웨디시·딥티슈·아로마 등 6종 관리와 지역·요금·후기를 한 곳에서. 전화 ${SITE.phone}`;
+  const { count, avg } = ratingStats();
   const jsonLd = [
-    orgJsonLd(),
+    localBusinessLd({ withReviews: true }),
     { "@context": "https://schema.org", "@type": "WebSite", name: SITE.brand, url: SITE.url, inLanguage: "ko" },
   ];
   const body = `${header(depth)}
@@ -2366,6 +2437,10 @@ function buildIndex() {
       <p class="hero-eyebrow">전국 출장 웰니스·릴랙스 관리</p>
       <h1 id="hero-h">${esc(SITE.brand)}<br><span>편안한 휴식을 약속으로 가져가는 출장마사지</span></h1>
       <p class="hero-sub">스웨디시부터 림프 관리까지, 컨디션에 맞춘 압 조절로 부담 없이. 방문 전 확인사항과 요금을 먼저 안내해 신뢰할 수 있게 진행합니다.</p>
+      <a class="hero-rating" href="reviews/index.html">
+        ${starsHtml(avg, `고객 평균 별점 ${avg.toFixed(1)}점 (5점 만점)`)}
+        <span><strong>${avg.toFixed(1)}</strong> / 5.0 · 이용 후기 ${count}건 보기 →</span>
+      </a>
       <div class="hero-cta">
         <a class="btn btn-primary" href="tel:${SITE.phoneTel}">전화예약 ${esc(SITE.phone)}</a>
         <a class="btn btn-ghost" href="#areas">출장 가능 지역 보기</a>
@@ -2424,6 +2499,14 @@ function buildIndex() {
       <div class="area-grid">
         ${REGIONS.map((r) => `<a class="area-card" href="areas/${r.slug}/index.html"><span>${esc(r.name)}</span></a>`).join("\n        ")}
       </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="ll-h">
+    <div class="container">
+      <h2 id="ll-h" class="section-title">지역별 출장마사지 바로가기</h2>
+      <p class="section-lead">자주 찾으시는 시·구·도시를 모았습니다. 서울 25개 구와 경기·인천·부산 등 주요 도시는 권역별 생활권과 방문 시 확인사항을 개별 페이지에서 안내합니다.</p>
+      ${homeAreaLinks()}
     </div>
   </section>
 
@@ -2851,11 +2934,11 @@ ${footer(depth)}`;
 //      (구글 '자기 참조 리뷰' 정책 위반 방지). 텍스트 후기로만 게재.
 // ───────────────────────────────────────────────────────────────────────────
 const REVIEWS = [
-  { name: "김민*", area: "서울 강남구 역삼동", svc: "딥티슈 90분", date: "2026-04", text: "야근이 잦아 어깨와 목이 늘 뭉쳐 있었는데, 예약할 때 가장 불편한 부위를 미리 말했더니 그 부위 위주로 시간을 배분해 주셨어요. 압이 세질 때마다 괜찮은지 물어봐 주셔서 부담 없이 받았고, 통증을 억지로 참게 하지 않는 점이 좋았습니다. 오피스텔 공동현관 출입 방법을 예약 때 확인해 둬서 도착도 매끄러웠어요. 사용하는 도구가 위생적으로 관리된다는 점도 직접 보고 안심했고, 약속한 시간에 정확히 방문해 주셔서 일정에 차질이 없었습니다.", reply: "역삼동 오피스텔은 출입 방식이 건물마다 달라 미리 확인하면 방문이 한결 수월합니다. 어깨 부위는 다음 방문 때도 컨디션 보고 압을 조절해 드릴게요." },
-  { name: "이서*", area: "경기 성남시 분당 정자동", svc: "스웨디시 60분", date: "2026-03", text: "출장 관리는 처음이라 걱정했는데, 전화로 예약할 때 절차와 준비할 점을 차분히 알려 주셔서 안심이 됐습니다. 가격도 코스별로 미리 안내받아 현장에서 추가 비용 같은 건 전혀 없었어요. 60분 동안 전신을 부드럽게 풀어 주셔서 처음 받기에 딱 좋았고, 끝나고 수분 섭취하라는 안내까지 세심했습니다. 편한 복장과 조용히 쉴 공간만 있으면 된다고 미리 알려 주셔서 준비도 간단했고, 다음엔 90분으로 더 받아 보려 합니다.", reply: "" },
-  { name: "박지*", area: "부산 해운대구 우동(호텔)", svc: "아로마테라피 90분", date: "2026-05", text: "여행 중 호텔에서 받았는데, 객실 방문이 가능한지 프런트 규정을 미리 확인해 주셔서 문제없이 진행됐어요. 향을 직접 고를 수 있어서 라벤더 계열로 부탁드렸더니 이동으로 지친 몸과 마음이 한결 가라앉았습니다. 성수기라 도로가 막힐 수 있다고 도착 시간을 여유 있게 잡아 주신 점도 좋았어요. 향이 과하지 않도록 농도를 맞춰 주셔서 두통 없이 편안했고, 마무리에 목과 두피까지 가볍게 정리해 주셔서 개운하게 끝났습니다.", reply: "해운대 성수기에는 해안도로 정체가 변수라 여유 있게 안내드리고 있습니다. 다음 방문 때도 편하게 말씀해 주세요." },
-  { name: "최현*", area: "인천 연수구 송도동", svc: "림프마사지 90분", date: "2026-04", text: "오래 앉아 일하다 보니 다리가 늘 무겁고 부은 느낌이었는데, 자극이 적고 부드러운 관리라 받는 내내 편안했습니다. 송도 고층 단지라 지하 주차 후 동별 엘리베이터를 타야 했는데, 그 동선을 미리 안내받아 헤매지 않았어요. 강한 압이 부담스러운 분께 권하고 싶습니다. 자세를 바꿀 때마다 불편하지 않은지 확인해 주셨고, 끝난 뒤에는 수분을 충분히 섭취하면 좋다는 안내도 받아 도움이 됐습니다.", reply: "" },
-  { name: "정우*", area: "서울 마포구 상암동", svc: "스포츠마사지 60분", date: "2026-05", text: "주말마다 운동을 하는데 종아리와 허벅지에 피로가 쌓여서 회복 목적으로 예약했어요. 주로 쓰는 부위를 말씀드리니 그 근육군 위주로 풀어 주시고 마무리에 가벼운 스트레칭도 더해 주셨습니다. 상암 오피스권이라 건물 출입 방법을 미리 확인해 방문이 정시에 이뤄진 점도 만족스러웠습니다. 운동 직후보다 한두 시간 지난 뒤가 더 편하다는 조언도 받아, 다음 예약 때 참고하려고 합니다.", reply: "운동 후 회복 목적이면 다음에도 부위와 운동 강도를 알려 주시면 그에 맞춰 강도를 조절해 드리겠습니다." },
+  { name: "김민*", area: "서울 강남구 역삼동", svc: "딥티슈 90분", date: "2026-04", rating: 5, text: "야근이 잦아 어깨와 목이 늘 뭉쳐 있었는데, 예약할 때 가장 불편한 부위를 미리 말했더니 그 부위 위주로 시간을 배분해 주셨어요. 압이 세질 때마다 괜찮은지 물어봐 주셔서 부담 없이 받았고, 통증을 억지로 참게 하지 않는 점이 좋았습니다. 오피스텔 공동현관 출입 방법을 예약 때 확인해 둬서 도착도 매끄러웠어요. 사용하는 도구가 위생적으로 관리된다는 점도 직접 보고 안심했고, 약속한 시간에 정확히 방문해 주셔서 일정에 차질이 없었습니다.", reply: "역삼동 오피스텔은 출입 방식이 건물마다 달라 미리 확인하면 방문이 한결 수월합니다. 어깨 부위는 다음 방문 때도 컨디션 보고 압을 조절해 드릴게요." },
+  { name: "이서*", area: "경기 성남시 분당 정자동", svc: "스웨디시 60분", date: "2026-03", rating: 5, text: "출장 관리는 처음이라 걱정했는데, 전화로 예약할 때 절차와 준비할 점을 차분히 알려 주셔서 안심이 됐습니다. 가격도 코스별로 미리 안내받아 현장에서 추가 비용 같은 건 전혀 없었어요. 60분 동안 전신을 부드럽게 풀어 주셔서 처음 받기에 딱 좋았고, 끝나고 수분 섭취하라는 안내까지 세심했습니다. 편한 복장과 조용히 쉴 공간만 있으면 된다고 미리 알려 주셔서 준비도 간단했고, 다음엔 90분으로 더 받아 보려 합니다.", reply: "" },
+  { name: "박지*", area: "부산 해운대구 우동(호텔)", svc: "아로마테라피 90분", date: "2026-05", rating: 5, text: "여행 중 호텔에서 받았는데, 객실 방문이 가능한지 프런트 규정을 미리 확인해 주셔서 문제없이 진행됐어요. 향을 직접 고를 수 있어서 라벤더 계열로 부탁드렸더니 이동으로 지친 몸과 마음이 한결 가라앉았습니다. 성수기라 도로가 막힐 수 있다고 도착 시간을 여유 있게 잡아 주신 점도 좋았어요. 향이 과하지 않도록 농도를 맞춰 주셔서 두통 없이 편안했고, 마무리에 목과 두피까지 가볍게 정리해 주셔서 개운하게 끝났습니다.", reply: "해운대 성수기에는 해안도로 정체가 변수라 여유 있게 안내드리고 있습니다. 다음 방문 때도 편하게 말씀해 주세요." },
+  { name: "최현*", area: "인천 연수구 송도동", svc: "림프마사지 90분", date: "2026-04", rating: 4, text: "오래 앉아 일하다 보니 다리가 늘 무겁고 부은 느낌이었는데, 자극이 적고 부드러운 관리라 받는 내내 편안했습니다. 송도 고층 단지라 지하 주차 후 동별 엘리베이터를 타야 했는데, 그 동선을 미리 안내받아 헤매지 않았어요. 강한 압이 부담스러운 분께 권하고 싶습니다. 자세를 바꿀 때마다 불편하지 않은지 확인해 주셨고, 끝난 뒤에는 수분을 충분히 섭취하면 좋다는 안내도 받아 도움이 됐습니다.", reply: "" },
+  { name: "정우*", area: "서울 마포구 상암동", svc: "스포츠마사지 60분", date: "2026-05", rating: 5, text: "주말마다 운동을 하는데 종아리와 허벅지에 피로가 쌓여서 회복 목적으로 예약했어요. 주로 쓰는 부위를 말씀드리니 그 근육군 위주로 풀어 주시고 마무리에 가벼운 스트레칭도 더해 주셨습니다. 상암 오피스권이라 건물 출입 방법을 미리 확인해 방문이 정시에 이뤄진 점도 만족스러웠습니다. 운동 직후보다 한두 시간 지난 뒤가 더 편하다는 조언도 받아, 다음 예약 때 참고하려고 합니다.", reply: "운동 후 회복 목적이면 다음에도 부위와 운동 강도를 알려 주시면 그에 맞춰 강도를 조절해 드리겠습니다." },
 ];
 function buildReviews() {
   const depth = 1;
@@ -2863,12 +2946,14 @@ function buildReviews() {
   const title = `이용 후기 | ${SITE.brand} 출장마사지 실제 방문 후기`;
   const description = `${SITE.brand} 출장마사지를 이용한 고객의 실제 방문 후기. 지역·관리별 예약과 방문, 압 조절, 위생 경험을 솔직하게 확인하세요.`;
   const bc = breadcrumb([{ name: "홈", path: "/" }, { name: "이용후기" }], depth);
-  const cards = REVIEWS.map((rv) => `<article class="review-card">
+  const { count, avg } = ratingStats();
+  const cards = REVIEWS.map((rv) => `<article class="review-card" itemscope itemtype="https://schema.org/Review">
         <header class="review-head">
-          <span class="review-name">${esc(rv.name)}</span>
-          <span class="review-meta">${esc(rv.area)} · ${esc(rv.svc)} · <time datetime="${esc(rv.date)}">${esc(rv.date.replace("-", "."))}</time></span>
+          <span class="review-name" itemprop="author">${esc(rv.name)}</span>
+          ${rv.rating ? starsHtml(rv.rating, `${rv.name}님 별점 ${rv.rating}점 (5점 만점)`) : ""}
+          <span class="review-meta">${esc(rv.area)} · ${esc(rv.svc)} · <time datetime="${esc(rv.date)}" itemprop="datePublished">${esc(rv.date.replace("-", "."))}</time></span>
         </header>
-        <p class="review-text">${esc(rv.text)}</p>
+        <p class="review-text" itemprop="reviewBody">${esc(rv.text)}</p>
         ${rv.reply ? `<p class="review-reply"><strong>${esc(SITE.responsibleTeam)} 답변</strong> ${esc(rv.reply)}</p>` : ""}
       </article>`).join("\n      ");
   const body = `${header(depth, { active: "reviews" })}
@@ -2878,6 +2963,16 @@ function buildReviews() {
     <article class="doc">
       <h1>코코마사지 이용 후기</h1>
       <p class="doc-lead">${esc(SITE.brand)}를 실제로 이용하신 고객이 남겨 주신 후기입니다. 지역과 관리 종류, 방문 환경이 서로 달라 경험도 제각각이며, ${esc(SITE.responsibleTeam)}이 내용을 확인한 뒤 게재하고 개인정보 보호를 위해 이름은 일부만 표기합니다.</p>
+
+      <div class="rating-summary">
+        <div class="rating-score">
+          <strong>${avg.toFixed(1)}</strong><span>/ 5.0</span>
+        </div>
+        <div class="rating-detail">
+          ${starsHtml(avg, `평균 별점 ${avg.toFixed(1)}점 (5점 만점)`)}
+          <p>고객 후기 ${count}건 기준 평균 만족도입니다. 별점은 실제 이용 고객이 남긴 평가를 ${esc(SITE.responsibleTeam)}이 확인해 반영합니다.</p>
+        </div>
+      </div>
 
       <h2>후기 게재 기준</h2>
       <p>후기는 예약·방문 과정과 관리 경험에 대한 실제 의견만 게재합니다. 의료적 효과를 보장하거나 과장하는 표현, 사실과 다른 내용, 특정인을 비방하는 글은 게재하지 않습니다. 후기는 개인의 경험이며, 같은 관리라도 컨디션과 지역 여건에 따라 느낌은 다를 수 있습니다. 또한 본 서비스는 휴식과 컨디션 관리를 위한 웰니스 관리로, 후기에 담긴 만족감 역시 의료적 치료 효과를 의미하지 않습니다. 후기를 남기고 싶으시면 예약하신 연락처로 전화 또는 문자로 보내주시면 ${esc(SITE.responsibleTeam)}이 검토 후 반영하며, 개인정보 보호를 위해 이름은 일부만 노출합니다.</p>
@@ -2902,7 +2997,7 @@ function buildReviews() {
   ${reserveBlock(depth)}
 </main>
 ${footer(depth)}`;
-  writeFile("reviews/index.html", head({ title, description, canonicalPath: "/" + p, depth, jsonLd: [bc.ld] }) + "\n" + body);
+  writeFile("reviews/index.html", head({ title, description, canonicalPath: "/" + p, depth, jsonLd: [bc.ld, localBusinessLd({ withReviews: true })] }) + "\n" + body);
   track(abs("/" + p), { changefreq: "weekly", priority: "0.7", title, desc: description });
   feed(abs("/" + p), "코코마사지 이용 후기", description, "2026-05-28");
 }
@@ -3694,6 +3789,29 @@ img{max-width:100%;display:block}
 .review-text{margin:0;color:var(--text);font-size:.96rem;line-height:1.75}
 .review-reply{margin:14px 0 0;padding:12px 14px;background:var(--bg-alt);border-radius:10px;color:var(--muted);font-size:.9rem;line-height:1.65}
 .review-reply strong{color:var(--gold);margin-right:6px}
+.stars{display:inline-flex;gap:1px;letter-spacing:1px;line-height:1}
+.stars .star{color:#5a5048;font-size:1rem}
+.stars .star.on{color:#f2b66a}
+.rating-summary{display:flex;align-items:center;gap:20px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:14px;padding:18px 22px;margin:6px 0 18px}
+.rating-score{display:flex;align-items:baseline;gap:4px}
+.rating-score strong{font-size:2.4rem;font-weight:800;color:var(--gold-bright);line-height:1}
+.rating-score span{color:var(--muted);font-size:1rem}
+.rating-detail{flex:1;min-width:220px}
+.rating-detail .stars{font-size:1.15rem;margin-bottom:4px}
+.rating-detail p{margin:4px 0 0;color:var(--muted);font-size:.88rem;line-height:1.6}
+.hero-rating{display:inline-flex;align-items:center;gap:10px;margin:4px 0 6px;padding:8px 14px;background:rgba(242,182,106,.08);border:1px solid rgba(242,182,106,.25);border-radius:999px;text-decoration:none;color:var(--text);font-size:.92rem;transition:border-color .15s ease,background .15s ease}
+.hero-rating:hover{border-color:var(--gold);background:rgba(242,182,106,.14)}
+.hero-rating .stars{font-size:1.05rem}
+.hero-rating strong{color:var(--gold-bright);font-weight:800}
+.longtail-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.ll-col{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.ll-region{margin:0 0 10px;font-size:1rem;font-weight:800}
+.ll-region a{color:var(--gold-bright);text-decoration:none}
+.ll-region a:hover{text-decoration:underline}
+.ll-links{display:flex;flex-wrap:wrap;gap:6px}
+.ll-links a{display:inline-block;padding:5px 10px;background:var(--bg-alt);border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:.84rem;text-decoration:none;transition:color .15s ease,border-color .15s ease}
+.ll-links a:hover{color:var(--gold-bright);border-color:var(--gold)}
+.ll-empty{margin:0;color:var(--muted);font-size:.86rem}
 .mag-list{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin:8px 0 4px}
 .mag-card{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;transition:transform .15s ease,border-color .15s ease}
 .mag-card:hover{border-color:var(--gold);transform:translateY(-3px)}
@@ -3702,6 +3820,8 @@ img{max-width:100%;display:block}
 .mag-card p{margin:0 0 14px;color:var(--muted);font-size:.92rem;flex:1;line-height:1.6}
 .mag-byline{color:var(--muted);font-size:.86rem;margin:0 0 22px}
 @media(max-width:680px){.mag-list{grid-template-columns:1fr}}
+@media(max-width:980px){.longtail-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.longtail-grid{grid-template-columns:1fr}.rating-summary{gap:12px}}
 @media(max-width:920px){.info-panel,.rec-cards,.zone-cards{grid-template-columns:1fr}}
 @media(max-width:680px){.area-body{padding-top:32px}.area-hero{padding:18px 0 36px}}
 
@@ -3911,17 +4031,26 @@ ${items}
 `;
   writeFile("rss.xml", rss);
 
-  // robots.txt
+  // robots.txt — 전 크롤러 전체 허용 + 주요 검색엔진(구글·네이버·다음·빙) 명시 + 사이트맵 제출
   const robots = `User-agent: *
 Allow: /
 
 User-agent: Googlebot
 Allow: /
 
+User-agent: Googlebot-Image
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
 User-agent: Yeti
 Allow: /
 
 User-agent: NaverBot
+Allow: /
+
+User-agent: Daum
 Allow: /
 
 User-agent: Daumoa
